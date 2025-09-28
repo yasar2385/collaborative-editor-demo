@@ -1,0 +1,33 @@
+{
+    "name": "collaborative-editor-demo",
+    "version": "1.0.0",
+    "description": "Multi-user collaborative text editor with operational transform simulation",
+    "main": "index.html",
+    "scripts": {
+        "start": "serve . --single",
+        "dev": "serve . --listen 3000"
+    },
+    "keywords": [
+        "collaborative-editing",
+        "operational-transform",
+        "multi-user",
+        "real-time",
+        "ckeditor",
+        "websocket",
+        "conflict-resolution",
+        "document-editing"
+    ],
+    "author": "Your Name",
+    "license": "MIT",
+    "devDependencies": {
+        "serve": "^14.0.0"
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/yourusername/collaborative-editor-demo.git"
+    },
+    "homepage": "https://your-project-name.vercel.app",
+    "engines": {
+        "node": ">=16.0.0"
+    }
+}

@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Collaborative Editor Demo</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ckeditor/4.22.1/ckeditor.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            margin: 20px 0;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            margin: 0;
+            font-size: 2.5rem;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-bar {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #dc3545;
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.connected {
+            background: #28a745;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        .controls {
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .editor-container {
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .logs {
+            background: #1a1a1a;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            padding: 15px;
+            border-radius: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+
+        .info-panel {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .info-panel h3 {
+            margin: 0 0 10px 0;
+            color: #1976d2;
+        }
+
+        .info-panel p {
+            margin: 0;
+            color: #424242;
+            line-height: 1.6;
+        }
+
+        .users-panel {
+            background: #f3e5f5;
+            border-left: 4px solid #9c27b0;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .user-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .user-badge {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            background: white;
+            padding: 8px 12px;
+            border-radius: 20px;
+            border: 2px solid #e0e0e0;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .user-badge.active {
+            border-color: #4caf50;
+            background: #e8f5e8;
+        }
+
+        .user-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ccc;
+        }
+
+        .user-dot.active {
+            background: #4caf50;
+            animation: pulse 1s infinite;
+        }
+
+        .remote-changes {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 8px;
+            padding: 10px;
+            margin: 10px 0;
+            font-size: 12px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .simulator-controls {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .simulator-controls h4 {
+            margin: 0 0 10px 0;
+            color: #495057;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📝 Collaborative Editor Demo</h1>
+            <p>Experience real-time collaborative editing with operational transforms</p>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-indicator">
+                <span class="status-dot" id="statusDot"></span>
+                <span id="statusText">Disconnected</span>
+            </div>
+            <div>
+                <span>Version: <strong id="versionDisplay">0</strong></span>
+                <span style="margin-left: 20px;">User: <strong id="userDisplay">demo@example.com</strong></span>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="connectBtn">Connect to Server</button>
+            <button class="btn" id="disconnectBtn" disabled>Disconnect</button>
+            <button class="btn" id="clearBtn">Clear Content</button>
+            <button class="btn" id="loadSampleBtn">Load Sample Content</button>
+        </div>
+
+        <div class="simulator-controls">
+            <h4>👥 Multi-User Simulation</h4>
+            <button class="btn" id="simulateUserBtn">Simulate Remote User</button>
+            <button class="btn" id="addRandomUserBtn">Add Random User</button>
+            <button class="btn" id="toggleAutoSimBtn">Toggle Auto-Simulation</button>
+            <button class="btn" id="resetUsersBtn">Reset Users</button>
+        </div>
+
+        <div class="editor-container">
+            <textarea name="editor1" id="editor1">
+                <h2>Welcome to Collaborative Editing!</h2>
+                <p>This is a demo of a <strong>collaborative text editor</strong> using CKEditor and Operational Transform (OT).</p>
+                
+                <h3>Key Features:</h3>
+                <ul>
+                    <li>Real-time collaboration between multiple users</li>
+                    <li>Conflict resolution using operational transforms</li>
+                    <li>Maintains document consistency across all clients</li>
+                    <li>Works with rich text formatting</li>
+                </ul>
+
+                <h3>How it works:</h3>
+                <p>When you type, the system:</p>
+                <ol>
+                    <li>Detects changes in the editor content</li>
+                    <li>Creates an operational transform describing the change</li>
+                    <li>Sends it to the server (or logs it if disconnected)</li>
+                    <li>Transforms operations from other users to maintain consistency</li>
+                </ol>
+
+                <blockquote>
+                    <p><em>"The best way to understand operational transforms is to see them in action. Try editing this text and watch the console logs!"</em></p>
+                </blockquote>
+
+                <p>Start editing anywhere in this document to see the collaborative editing system in action. Even without a server connection, you'll see the operational transforms being generated in the logs below.</p>
+            </textarea>
+        </div>
+
+        <div>
+            <h3>📊 Operation Logs</h3>
+            <div class="logs" id="logArea">System initialized. Start editing to see operational transforms...\n</div>
+        </div>
+
+        <div class="users-panel">
+            <h3>👥 Active Users</h3>
+            <div class="user-list" id="userList">
+                <div class="user-badge active">
+                    <div class="user-dot active"></div>
+                    <span>You (demo@example.com)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <h3>💡 Multi-User Demo Instructions</h3>
+            <p>
+                1. Click "Connect to Server" to enable collaboration<br>
+                2. Use "Simulate Remote User" to add virtual collaborators<br>
+                3. Watch as simulated users make changes to the document<br>
+                4. See live operational transforms and conflict resolution<br>
+                5. Toggle "Auto-Simulation" for continuous collaborative activity
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // Mock global variables that would normally be provided by your application
+        window.BUCKET_URL = 'localhost:3000';
+        window.DOC_ID = 'demo-doc-123';
+        window.USER_INFO = {
+            MAIL_ID: 'demo@example.com'
+        };
+        window.InitialLoadDialog = {
+            FullyLoaded: true
+        };
+
+        // Operational Transform Classes
+        class TextComponent {
+            constructor(retain = null, insert = null, del = null) {
+                this.retain = retain;
+                this.insert = insert;
+                this.delete = del;
+            }
+        }
+
+        class TextOp {
+            constructor() {
+                this.ops = [];
+            }
+
+            retain(n) {
+                if (n > 0) {
+                    this.ops.push(new TextComponent(n, null, null));
+                }
+                return this;
+            }
+
+            insert(str) {
+                if (str && str.length > 0) {
+                    this.ops.push(new TextComponent(null, str, null));
+                }
+                return this;
+            }
+
+            delete(n) {
+                if (n > 0) {
+                    this.ops.push(new TextComponent(null, null, n));
+                }
+                return this;
+            }
+
+            toJSON() {
+                return {
+                    ops: this.ops
+                };
+            }
+
+            static fromJSON(json) {
+                const op = new TextOp();
+                json.ops.forEach(c => {
+                    if (c.retain != null) op.retain(c.retain);
+                    else if (c.insert != null) op.insert(c.insert);
+                    else if (c.delete != null) op.delete(c.delete);
+                });
+                return op;
+            }
+        }
+
+        // OT Utilities
+        class OTUtils {
+            static applyTextOp(str, op) {
+                let result = "";
+                let index = 0;
+
+                for (const component of op.ops) {
+                    if (component.retain != null) {
+                        result += str.slice(index, index + component.retain);
+                        index += component.retain;
+                    } else if (component.insert != null) {
+                        result += component.insert;
+                    } else if (component.delete != null) {
+                        index += component.delete;
+                    }
+                }
+
+                if (index < str.length) {
+                    result += str.slice(index);
+                }
+
+                return result;
+            }
+
+            static diffToOp(before, after) {
+                if (before === after) return null;
+
+                const op = new TextOp();
+                if (before.length > 0) op.delete(before.length);
+                if (after.length > 0) op.insert(after);
+                return op;
+            }
+        }
+
+        // Collaborative Editor with Multi-User Support
+        class CollaborativeEditor {
+            constructor() {
+                this.editor = null;
+                this.shadow = "";
+                this.version = 0;
+                this.ws = null;
+                this.changeLock = false;
+                this.isConnected = false;
+                this.logArea = null;
+                this.users = new Map();
+                this.currentUser = {
+                    id: 'user-1',
+                    name: 'You',
+                    email: 'demo@example.com'
+                };
+                this.autoSimulation = false;
+                this.simulationInterval = null;
+            }
+
+            init(editorInstance) {
+                this.editor = editorInstance;
+                this.logArea = document.getElementById('logArea');
+                this._setupEditorHandlers();
+                this._addUser(this.currentUser, true);
+                this._log('CollaborativeEditor initialized with multi-user support');
+            }
+
+            connect(docId, userId) {
+                try {
+                    this.isConnected = true;
+                    this.version = 1;
+                    this.shadow = this.editor.getData();
+
+                    this._updateStatus(true);
+                    this._log(`🌐 Connected to collaborative editing server (docId: ${docId}, userId: ${userId})`);
+                    this._log(`📄 Initial shadow content synchronized (version: ${this.version})`);
+
+                    // Simulate some initial users
+                    this._addRandomUser();
+                    this._addRandomUser();
+
+                    return true;
+                } catch (error) {
+                    this._log(`❌ Failed to connect: ${error.message}`);
+                    return false;
+                }
+            }
+
+            disconnect() {
+                this.isConnected = false;
+                this.ws = null;
+                this._stopAutoSimulation();
+                this._clearRemoteUsers();
+                this._updateStatus(false);
+                this._log('🔌 Disconnected from collaborative editing server');
+            }
+
+            simulateRemoteUser() {
+                if (!this.isConnected) {
+                    this._log('⚠️ Not connected. Cannot simulate remote users.');
+                    return;
+                }
+
+                const users = Array.from(this.users.values()).filter(u => u.id !== this.currentUser.id);
+                if (users.length === 0) {
+                    this._addRandomUser();
+                    return;
+                }
+
+                const randomUser = users[Math.floor(Math.random() * users.length)];
+                this._simulateUserEdit(randomUser);
+            }
+
+            toggleAutoSimulation() {
+                if (this.autoSimulation) {
+                    this._stopAutoSimulation();
+                } else {
+                    this._startAutoSimulation();
+                }
+            }
+
+            _addUser(user, isCurrentUser = false) {
+                this.users.set(user.id, user);
+                this._updateUsersList();
+
+                if (!isCurrentUser) {
+                    this._log(`👤 User joined: ${user.name} (${user.email})`);
+                    this._showRemoteChange(`${user.name} joined the document`);
+                }
+            }
+
+            _removeUser(userId) {
+                const user = this.users.get(userId);
+                if (user) {
+                    this.users.delete(userId);
+                    this._updateUsersList();
+                    this._log(`👋 User left: ${user.name}`);
+                    this._showRemoteChange(`${user.name} left the document`);
+                }
+            }
+
+            _addRandomUser() {
+                const names = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eva', 'Frank', 'Grace', 'Henry'];
+                const domains = ['company.com', 'team.org', 'project.net', 'work.io'];
+
+                const name = names[Math.floor(Math.random() * names.length)];
+                const domain = domains[Math.floor(Math.random() * domains.length)];
+                const userId = `user-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`;
+
+                const user = {
+                    id: userId,
+                    name: name,
+                    email: `${name.toLowerCase()}@${domain}`
+                };
+
+                this._addUser(user);
+                return user;
+            }
+
+            _simulateUserEdit(user) {
+                const edits = [{
+                        action: 'insert',
+                        text: ` [${user.name} was here]`
+                    },
+                    {
+                        action: 'insert',
+                        text: `\n<p><em>Comment by ${user.name}: This looks great!</em></p>`
+                    },
+                    {
+                        action: 'insert',
+                        text: `\n<h4>Section added by ${user.name}</h4>`
+                    },
+                    {
+                        action: 'insert',
+                        text: `\n<ul><li>Point added by ${user.name}</li></ul>`
+                    },
+                    {
+                        action: 'insert',
+                        text: ` <strong>(${user.name}: updated)</strong>`
+                    }
+                ];
+
+                const edit = edits[Math.floor(Math.random() * edits.length)];
+                const currentContent = this.editor.getData();
+
+                // Find a random position to insert
+                const insertPosition = Math.floor(Math.random() * currentContent.length);
+                const newContent = currentContent.slice(0, insertPosition) + edit.text + currentContent.slice(insertPosition);
+
+                // Create OT operation
+                const op = new TextOp()
+                    .retain(insertPosition)
+                    .insert(edit.text);
+
+                // Simulate remote operation
+                this._handleRemoteOp({
+                    type: 'op',
+                    op: op.toJSON(),
+                    version: this.version + 1,
+                    user: user
+                });
+
+                this._log(`📝 Remote edit by ${user.name}: ${edit.action} "${edit.text.trim()}"`);
+                this._showRemoteChange(`${user.name} made changes to the document`);
+            }
+
+            _handleRemoteOp(message) {
+                if (!this.editor) return;
+
+                const op = TextOp.fromJSON(message.op);
+                this.shadow = OTUtils.applyTextOp(this.shadow, op);
+
+                // Apply remote changes without triggering our own change handler
+                this.changeLock = true;
+                this.editor.setData(this.shadow);
+                this.changeLock = false;
+
+                this.version = message.version;
+                document.getElementById('versionDisplay').textContent = this.version;
+
+                const userName = message.user ? message.user.name : 'Remote User';
+                this._log(`📥 Applied remote operation from ${userName} (v${this.version})`);
+            }
+
+            _startAutoSimulation() {
+                if (this.simulationInterval) return;
+
+                this.autoSimulation = true;
+                this._log('🤖 Auto-simulation started');
+
+                this.simulationInterval = setInterval(() => {
+                    if (this.isConnected && this.users.size > 1) {
+                        this.simulateRemoteUser();
+                    }
+                }, 3000 + Math.random() * 5000); // Random interval 3-8 seconds
+            }
+
+            _stopAutoSimulation() {
+                if (this.simulationInterval) {
+                    clearInterval(this.simulationInterval);
+                    this.simulationInterval = null;
+                }
+                this.autoSimulation = false;
+                this._log('🛑 Auto-simulation stopped');
+            }
+
+            _clearRemoteUsers() {
+                const remoteUserIds = Array.from(this.users.keys()).filter(id => id !== this.currentUser.id);
+                remoteUserIds.forEach(id => this.users.delete(id));
+                this._updateUsersList();
+            }
+
+            _updateUsersList() {
+                const userList = document.getElementById('userList');
+                userList.innerHTML = '';
+
+                this.users.forEach((user) => {
+                    const userBadge = document.createElement('div');
+                    userBadge.className = 'user-badge';
+
+                    if (user.id === this.currentUser.id) {
+                        userBadge.classList.add('active');
+                    }
+
+                    userBadge.innerHTML = `
+                        <div class="user-dot ${user.id === this.currentUser.id ? 'active' : ''}"></div>
+                        <span>${user.name} ${user.id === this.currentUser.id ? '(You)' : ''}</span>
+                    `;
+
+                    userList.appendChild(userBadge);
+                });
+            }
+
+            _showRemoteChange(message) {
+                const changeNotification = document.createElement('div');
+                changeNotification.className = 'remote-changes';
+                changeNotification.textContent = `🔄 ${message}`;
+
+                this.logArea.parentNode.insertBefore(changeNotification, this.logArea);
+
+                // Remove after 3 seconds
+                setTimeout(() => {
+                    if (changeNotification.parentNode) {
+                        changeNotification.parentNode.removeChild(changeNotification);
+                    }
+                }, 3000);
+            }
+
+            _setupEditorHandlers() {
+                if (!this.editor) return;
+
+                this.editor.on("change", () => {
+                    if (this.changeLock) return;
+                    this._handleContentChange();
+                });
+
+                this._log('Editor event handlers configured');
+            }
+
+            _handleContentChange() {
+                if (!this.editor) return;
+
+                try {
+                    const currentContent = this.editor.getData();
+                    const op = OTUtils.diffToOp(this.shadow, currentContent);
+                    if (!op) return;
+
+                    const message = {
+                        type: "submit",
+                        baseVersion: this.version,
+                        op: op.toJSON(),
+                        timestamp: new Date().toISOString()
+                    };
+
+                    if (this.isConnected) {
+                        // In real implementation, send to WebSocket
+                        this._log(`📤 Sending OT operation (v${this.version}): ${JSON.stringify(op.toJSON())}`);
+                        this.shadow = currentContent; // Simulate server acknowledgment
+                        this.version++;
+                        document.getElementById('versionDisplay').textContent = this.version;
+                    } else {
+                        this._log(`📝 Changes OT (not connected): ${JSON.stringify(message)}`);
+                    }
+                } catch (error) {
+                    this._log(`❌ Error handling content change: ${error.message}`);
+                }
+            }
+
+            _updateStatus(connected) {
+                const statusDot = document.getElementById('statusDot');
+                const statusText = document.getElementById('statusText');
+
+                if (connected) {
+                    statusDot.classList.add('connected');
+                    statusText.textContent = 'Connected';
+                } else {
+                    statusDot.classList.remove('connected');
+                    statusText.textContent = 'Disconnected';
+                }
+            }
+
+            _log(message) {
+                if (this.logArea) {
+                    const timestamp = new Date().toLocaleTimeString();
+                    this.logArea.textContent += `[${timestamp}] ${message}\n`;
+                    this.logArea.scrollTop = this.logArea.scrollHeight;
+                }
+                console.log(message);
+            }
+        }
+
+        // Initialize everything
+        const collaborativeEditor = new CollaborativeEditor();
+
+        // Wait for CKEditor to be ready
+        CKEDITOR.on('instanceReady', function(evt) {
+            const editor = evt.editor;
+
+            collaborativeEditor.init(editor);
+
+            // Setup UI handlers
+            document.getElementById('connectBtn').addEventListener('click', () => {
+                if (collaborativeEditor.connect(DOC_ID, USER_INFO.MAIL_ID)) {
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                }
+            });
+
+            document.getElementById('disconnectBtn').addEventListener('click', () => {
+                collaborativeEditor.disconnect();
+                document.getElementById('connectBtn').disabled = false;
+                document.getElementById('disconnectBtn').disabled = true;
+            });
+
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                editor.setData('');
+                collaborativeEditor._log('📄 Content cleared');
+            });
+
+            document.getElementById('loadSampleBtn').addEventListener('click', () => {
+                const sampleContent = `
+                    <h2>Sample Document: Project Proposal</h2>
+                    <p><strong>Date:</strong> ${new Date().toLocaleDateString()}</p>
+                    
+                    <h3>Executive Summary</h3>
+                    <p>This document demonstrates the <em>collaborative editing capabilities</em> with rich formatting support.</p>
+                    
+                    <h3>Technical Requirements</h3>
+                    <ol>
+                        <li>Real-time synchronization</li>
+                        <li>Operational Transform implementation</li>
+                        <li>Conflict resolution algorithms</li>
+                        <li>WebSocket communication</li>
+                    </ol>
+                    
+                    <h3>Implementation Notes</h3>
+                    <p>The system uses <code>TextOp</code> objects to represent document changes:</p>
+                    <ul>
+                        <li><strong>Retain:</strong> Keep existing characters</li>
+                        <li><strong>Insert:</strong> Add new content</li>
+                        <li><strong>Delete:</strong> Remove characters</li>
+                    </ul>
+                    
+                    <blockquote>
+                        <p>"Collaborative editing transforms the way teams work together on documents." - <em>Demo System</em></p>
+                    </blockquote>
+                `;
+                editor.setData(sampleContent);
+                collaborativeEditor._log('📋 Sample content loaded');
+            });
+
+            // Multi-user simulation handlers
+            document.getElementById('simulateUserBtn').addEventListener('click', () => {
+                collaborativeEditor.simulateRemoteUser();
+            });
+
+            document.getElementById('addRandomUserBtn').addEventListener('click', () => {
+                collaborativeEditor._addRandomUser();
+            });
+
+            document.getElementById('toggleAutoSimBtn').addEventListener('click', () => {
+                collaborativeEditor.toggleAutoSimulation();
+                const btn = document.getElementById('toggleAutoSimBtn');
+                btn.textContent = collaborativeEditor.autoSimulation ? 'Stop Auto-Simulation' : 'Start Auto-Simulation';
+            });
+
+            document.getElementById('resetUsersBtn').addEventListener('click', () => {
+                collaborativeEditor._clearRemoteUsers();
+                collaborativeEditor._log('👥 All remote users cleared');
+            });
+        });
+
+        // Initialize CKEditor
+        CKEDITOR.replace('editor1', {
+            height: 400,
+            toolbar: [{
+                    name: 'document',
+                    items: ['Source', '-', 'NewPage', 'Preview', '-', 'Templates']
+                },
+                {
+                    name: 'clipboard',
+                    items: ['Cut', 'Copy', 'Paste', 'PasteText', 'PasteFromWord', '-', 'Undo', 'Redo']
+                },
+                {
+                    name: 'editing',
+                    items: ['Find', 'Replace', '-', 'SelectAll']
+                },
+                '/',
+                {
+                    name: 'basicstyles',
+                    items: ['Bold', 'Italic', 'Underline', 'Strike', '-', 'RemoveFormat']
+                },
+                {
+                    name: 'paragraph',
+                    items: ['NumberedList', 'BulletedList', '-', 'Outdent', 'Indent', '-', 'Blockquote']
+                },
+                {
+                    name: 'links',
+                    items: ['Link', 'Unlink']
+                },
+                {
+                    name: 'insert',
+                    items: ['Image', 'Table', 'HorizontalRule']
+                },
+                '/',
+                {
+                    name: 'styles',
+                    items: ['Styles', 'Format', 'Font', 'FontSize']
+                },
+                {
+                    name: 'colors',
+                    items: ['TextColor', 'BGColor']
+                },
+                {
+                    name: 'tools',
+                    items: ['Maximize']
+                }
+            ]
+        });
+    </script>
+</body>
+
+</html>
